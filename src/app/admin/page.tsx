@@ -1,0 +1,199 @@
+import Link from 'next/link';
+import { prisma } from '@/lib/prisma';
+import { formatRupiah, getJakartaNow } from '@/lib/date';
+import { AdminDashboardCharts } from '@/components/admin/AdminDashboardCharts';
+
+export const dynamic = 'force-dynamic';
+
+export default async function AdminDashboardPage() {
+  const { yearNum } = getJakartaNow();
+
+  const [
+    lapanganAktif,
+    totalBooking,
+    verifiedPayments,
+    memberAktif,
+    bookingTerbaru,
+    lapanganData,
+    allBookings,
+  ] = await Promise.all([
+    prisma.lapangan.count({ where: { status: 'Aktif' } }),
+    prisma.booking.count(),
+    prisma.pembayaran.findMany({
+      where: { status: 'Verified' },
+      select: { jumlahBayar: true, createdAt: true },
+    }),
+    prisma.user.count({ where: { role: 'user' } }),
+    prisma.booking.findMany({
+      include: { lapangan: true },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+    }),
+    prisma.lapangan.findMany({
+      include: { _count: { select: { bookings: true } } },
+    }),
+    prisma.booking.findMany({
+      select: { tanggal: true },
+    }),
+  ]);
+
+  const totalPembayaran = verifiedPayments.reduce((s, p) => s + p.jumlahBayar, 0);
+
+  const bulanLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const pendapatanBulanan = Array.from({ length: 12 }, (_, idx) => {
+    const month = idx + 1;
+    return verifiedPayments
+      .filter((p) => {
+        if (!p.createdAt) return false;
+        const d = new Date(p.createdAt);
+        return d.getFullYear() === yearNum && d.getMonth() + 1 === month;
+      })
+      .reduce((sum, p) => sum + p.jumlahBayar, 0);
+  });
+
+  // Start of current week (Monday) in Jakarta
+  const now = new Date();
+  const dayOfWeek = now.getDay(); // 0 = Sun, 1 = Mon
+  const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + diffToMon);
+
+  const hariLabels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  const bookingMingguan = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const key = `${yyyy}-${mm}-${dd}`;
+    return allBookings.filter((b) => b.tanggal === key).length;
+  });
+
+  const lapanganLabels = lapanganData.map((l) => l.namaLapangan);
+  const lapanganValues = lapanganData.map((l) => l._count.bookings);
+
+  return (
+    <div>
+      <div className="row g-4 mb-4">
+        <div className="col-md-3">
+          <div className="card card-custom stat-card p-4">
+            <div className="d-flex justify-content-between">
+              <div>
+                <p className="text-muted small-text mb-2">Total Pendapatan</p>
+                <h4 className="fw-bold mb-2">Rp {formatRupiah(totalPembayaran)}</h4>
+              </div>
+              <div className="icon-box bg-success">
+                <i className="bi bi-currency-dollar" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-md-3">
+          <div className="card card-custom stat-card p-4">
+            <div className="d-flex justify-content-between">
+              <div>
+                <p className="text-muted small-text mb-2">Total Booking</p>
+                <h4 className="fw-bold mb-2">{totalBooking}</h4>
+              </div>
+              <div className="icon-box bg-primary">
+                <i className="bi bi-calendar-check" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-md-3">
+          <div className="card card-custom stat-card p-4">
+            <div className="d-flex justify-content-between">
+              <div>
+                <p className="text-muted small-text mb-2">Member Aktif</p>
+                <h4 className="fw-bold mb-2">{memberAktif}</h4>
+              </div>
+              <div className="icon-box" style={{ background: '#d633d6' }}>
+                <i className="bi bi-people" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-md-3">
+          <div className="card card-custom stat-card p-4">
+            <div className="d-flex justify-content-between">
+              <div>
+                <p className="text-muted small-text mb-2">Lapangan Aktif</p>
+                <h4 className="fw-bold mb-2">{lapanganAktif}</h4>
+              </div>
+              <div className="icon-box" style={{ background: '#f59f00' }}>
+                <i className="bi bi-geo-alt" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="row g-4">
+        <AdminDashboardCharts
+          bulanLabels={bulanLabels}
+          pendapatanBulanan={pendapatanBulanan}
+          hariLabels={hariLabels}
+          bookingMingguan={bookingMingguan}
+          lapanganLabels={lapanganLabels}
+          lapanganValues={lapanganValues}
+        />
+
+        <div className="col-md-6">
+          <div className="card card-custom p-4" style={{ height: 300, overflow: 'auto' }}>
+            <div className="d-flex justify-content-between mb-3">
+              <h6 className="fw-bold mb-0">Booking Terbaru</h6>
+              <Link
+                href="/admin/booking"
+                className="text-success small-text text-decoration-none"
+              >
+                Lihat Semua
+              </Link>
+            </div>
+
+            {bookingTerbaru.length === 0 ? (
+              <p className="text-center text-muted">Belum ada booking</p>
+            ) : (
+              bookingTerbaru.map((booking) => (
+                <div
+                  key={booking.id}
+                  className="d-flex justify-content-between align-items-center p-3 mb-3 rounded-4"
+                  style={{ background: '#eafff4' }}
+                >
+                  <div className="d-flex align-items-center">
+                    <div
+                      className="bg-success text-white rounded-circle d-flex align-items-center justify-content-center me-3"
+                      style={{ width: 38, height: 38 }}
+                    >
+                      {booking.namaCustomer.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div>
+                      <strong>{booking.namaCustomer}</strong>
+                      <br />
+                      <small className="text-muted">
+                        {booking.lapangan?.namaLapangan ?? '-'}
+                      </small>
+                    </div>
+                  </div>
+
+                  {booking.status === 'Terkonfirmasi' ? (
+                    <span className="badge bg-success">Terkonfirmasi</span>
+                  ) : booking.status === 'Pending' ? (
+                    <span className="badge bg-warning text-dark">Pending</span>
+                  ) : booking.status === 'Selesai' ? (
+                    <span className="badge bg-primary">Selesai</span>
+                  ) : (
+                    <span className="badge bg-danger">Dibatalkan</span>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
