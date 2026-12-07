@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              Int       @id @default(autoincrement())
+  name            String
+  email           String    @unique
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  password        String
+  role            String    @default("user")
+  photo           String?
+  phone           String?
+  alamat          String?
+  rememberToken   String?   @map("remember_token")
+  createdAt       DateTime? @default(now()) @map("created_at")
+  updatedAt       DateTime? @updatedAt @map("updated_at")
+  bookings        Booking[]
+
+  @@map("users")
+}
+
+model Lapangan {
+  id          Int       @id @default(autoincrement())
+  namaLapangan String   @map("nama_lapangan")
+  tipe        String?
+  hargaPerJam Int       @map("harga_per_jam")
+  kapasitas   Int?
+  fasilitas   String?
+  status      String    @default("Aktif")
+  gambar      String?
+  createdAt   DateTime? @default(now()) @map("created_at")
+  updatedAt   DateTime? @updatedAt @map("updated_at")
+  bookings    Booking[]
+
+  @@map("lapangans")
+}
+
+model Booking {
+  id           Int         @id @default(autoincrement())
+  userId       Int?        @map("user_id")
+  kodeBooking  String      @unique @map("kode_booking")
+  namaCustomer String      @map("nama_customer")
+  email        String?
+  lapanganId   Int         @map("lapangan_id")
+  tanggal      String
+  jamMulai     String      @map("jam_mulai")
+  jamSelesai   String      @map("jam_selesai")
+  totalHarga   Int         @map("total_harga")
+  status       String      @default("Pending")
+  createdAt    DateTime?   @default(now()) @map("created_at")
+  updatedAt    DateTime?   @updatedAt @map("updated_at")
+
+  user       User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lapangan   Lapangan    @relation(fields: [lapanganId], references: [id], onDelete: Cascade)
+  pembayaran Pembayaran?
+
+  @@map("bookings")
+}
+
+model Pembayaran {
+  id               Int       @id @default(autoincrement())
+  bookingId        Int       @unique @map("booking_id")
+  namaPengirim     String    @map("nama_pengirim")
+  metodePembayaran String    @map("metode_pembayaran")
+  jumlahBayar      Int       @map("jumlah_bayar")
+  buktiPembayaran  String?   @map("bukti_pembayaran")
+  status           String    @default("Pending")
+  createdAt        DateTime? @default(now()) @map("created_at")
+  updatedAt        DateTime? @updatedAt @map("updated_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("pembayarans")
+}
+
+model Promo {
+  id        Int       @id @default(autoincrement())
+  namaPromo String    @map("nama_promo")
+  diskon    Int
+  status    String    @default("Aktif")
+  createdAt DateTime? @default(now()) @map("created_at")
+  updatedAt DateTime? @updatedAt @map("updated_at")
+
+  @@map("promos")
+}
