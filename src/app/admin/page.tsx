@@ -74,8 +74,8 @@ export default async function AdminDashboardPage() {
 
   return (
     <div>
-      <div className="row g-4 mb-4">
-        <div className="col-md-3">
+      <div className="row g-3 g-md-4 mb-4">
+        <div className="col-12 col-sm-6 col-lg-3">
           <div className="card card-custom stat-card p-4">
             <div className="d-flex justify-content-between">
               <div>
@@ -89,7 +89,7 @@ export default async function AdminDashboardPage() {
           </div>
         </div>
 
-        <div className="col-md-3">
+        <div className="col-12 col-sm-6 col-lg-3">
           <div className="card card-custom stat-card p-4">
             <div className="d-flex justify-content-between">
               <div>
@@ -103,7 +103,7 @@ export default async function AdminDashboardPage() {
           </div>
         </div>
 
-        <div className="col-md-3">
+        <div className="col-12 col-sm-6 col-lg-3">
           <div className="card card-custom stat-card p-4">
             <div className="d-flex justify-content-between">
               <div>
@@ -117,7 +117,7 @@ export default async function AdminDashboardPage() {
           </div>
         </div>
 
-        <div className="col-md-3">
+        <div className="col-12 col-sm-6 col-lg-3">
           <div className="card card-custom stat-card p-4">
             <div className="d-flex justify-content-between">
               <div>
@@ -142,8 +142,8 @@ export default async function AdminDashboardPage() {
           lapanganValues={lapanganValues}
         />
 
-        <div className="col-md-6">
-          <div className="card card-custom p-4" style={{ height: 300, overflow: 'auto' }}>
+        <div className="col-12 col-lg-6">
+          <div className="card card-custom p-4" style={{ minHeight: 300, maxHeight: 340, overflow: 'auto' }}>
             <div className="d-flex justify-content-between mb-3">
               <h6 className="fw-bold mb-0">Booking Terbaru</h6>
               <Link

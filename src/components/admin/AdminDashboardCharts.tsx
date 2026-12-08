@@ -46,7 +46,7 @@ export function AdminDashboardCharts({
   return (
     <>
       <div className="row g-4 mb-4">
-        <div className="col-md-6">
+        <div className="col-12 col-lg-6">
           <div className="card card-custom p-4 chart-box">
             <h6 className="fw-bold mb-3">Pendapatan Bulanan</h6>
             <div className="chart-wrapper">
@@ -72,7 +72,7 @@ export function AdminDashboardCharts({
           </div>
         </div>
 
-        <div className="col-md-6">
+        <div className="col-12 col-lg-6">
           <div className="card card-custom p-4 chart-box">
             <h6 className="fw-bold mb-3">Booking Mingguan</h6>
             <div className="chart-wrapper">
@@ -97,7 +97,7 @@ export function AdminDashboardCharts({
         </div>
       </div>
 
-      <div className="col-md-6">
+      <div className="col-12 col-lg-6">
         <div className="card card-custom p-4" style={{ height: 300 }}>
           <h6 className="fw-bold mb-3">Penggunaan Lapangan</h6>
           <div style={{ height: 200 }}>

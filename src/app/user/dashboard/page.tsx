@@ -163,7 +163,7 @@ export default async function UserDashboardPage() {
                 getUploadUrl(lap.gambar) ||
                 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=900&q=80';
               return (
-                <div className="col-md-4" key={lap.id}>
+                <div className="col-12 col-md-6 col-lg-4" key={lap.id}>
                   <div className="card border-0 shadow-sm rounded-4 overflow-hidden h-100">
                     <div className="position-relative">
                       <img

@@ -80,7 +80,7 @@ export function UserLapanganClient({
           </div>
         ) : (
           filtered.map((lapangan) => (
-            <div className="col-md-4" key={lapangan.id}>
+            <div className="col-12 col-md-6 col-lg-4" key={lapangan.id}>
               <div className="card border-0 shadow-sm rounded-4 overflow-hidden h-100">
                 <div className="position-relative">
                   <img

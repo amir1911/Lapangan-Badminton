@@ -126,7 +126,7 @@ export function AdminPembayaranClient({
             </div>
           ) : (
             paginated.map((p) => (
-              <div className="col-md-4" key={p.id}>
+              <div className="col-12 col-md-6 col-lg-4" key={p.id}>
                 <div className="card border-0 shadow-sm rounded-4 p-4 h-100">
                   <div className="d-flex justify-content-between align-items-start mb-2">
                     <div>

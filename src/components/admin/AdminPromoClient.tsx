@@ -101,7 +101,7 @@ export function AdminPromoClient({ promos }: { promos: AdminPromoItem[] }) {
           </div>
         ) : (
           promos.map((promo) => (
-            <div className="col-md-4" key={promo.id}>
+            <div className="col-12 col-md-6 col-lg-4" key={promo.id}>
               <div className="card card-custom p-4 h-100">
                 <div className="d-flex justify-content-between align-items-start mb-3">
                   <h6 className="fw-bold mb-0">{promo.namaPromo}</h6>

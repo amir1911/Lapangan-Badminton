@@ -1,7 +1,7 @@
 import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
-import { AdminSidebar } from '@/components/admin/AdminSidebar';
+import { AdminShell } from '@/components/admin/AdminShell';
 import './admin-portal.css';
 
 export const dynamic = 'force-dynamic';
@@ -20,21 +20,8 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="admin-portal-body">
-      <AdminSidebar />
-      <div className="admin-content-wrapper">
-        <div className="admin-topbar">
-          <h6 className="fw-bold mb-0">Admin Panel</h6>
-          <div
-            className="d-flex align-items-center gap-2 px-3 py-2 rounded-pill"
-            style={{ background: '#eafff4' }}
-          >
-            <span className="badge rounded-circle bg-success">A</span>
-            <small>{session.user.name || 'Admin'}</small>
-          </div>
-        </div>
-        <main className="admin-main-content">{children}</main>
-      </div>
-    </div>
+    <AdminShell adminName={session.user.name || 'Admin'}>
+      {children}
+    </AdminShell>
   );
 }
