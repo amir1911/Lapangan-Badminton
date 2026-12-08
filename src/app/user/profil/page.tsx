@@ -39,7 +39,7 @@ export default async function UserProfilPage() {
         email: user.email,
         phone: user.phone || '',
         alamat: user.alamat || '',
-        photoUrl: getUploadUrl(user.photo),
+        photoUrl: getUploadUrl(user.photo, 'profile'),
       }}
       totalBooking={totalBooking}
       bookingBulanIni={bookingBulanIni}

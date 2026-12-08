@@ -3,7 +3,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { getJakartaNow } from '@/lib/date';
-import { saveUploadedImage } from '@/lib/upload';
+import { deleteUploadedImage, saveUploadedFile } from '@/lib/upload';
 
 export async function POST(request: Request) {
   try {
@@ -59,59 +59,66 @@ export async function POST(request: Request) {
     const jamMulai = timeStr;
     const jamSelesai = `${String(endHour).padStart(2, '0')}:${String(minuteNum).padStart(2, '0')}:${String(secondNum).padStart(2, '0')}`;
 
-    // Save uploaded bukti pembayaran
-    const buktiPath = await saveUploadedImage(buktiFile, 'bukti_pembayaran');
+    // Upload bukti pembayaran ke Supabase Storage (private bucket)
+    const buktiPath = await saveUploadedFile(buktiFile, 'bukti_pembayaran');
 
     const userId = Number(session.user.id);
     const userName = session.user.name || 'Customer';
     const userEmail = session.user.email || null;
 
     // Transaction to prevent race-condition double booking
-    const result = await prisma.$transaction(async (tx) => {
-      const overlap = await tx.booking.findFirst({
-        where: {
-          lapanganId,
-          tanggal: dateStr,
-          status: { in: ['Pending', 'Terkonfirmasi'] },
-          jamMulai: { lt: jamSelesai },
-          jamSelesai: { gt: jamMulai },
-        },
+    let result;
+    try {
+      result = await prisma.$transaction(async (tx) => {
+        const overlap = await tx.booking.findFirst({
+          where: {
+            lapanganId,
+            tanggal: dateStr,
+            status: { in: ['Pending', 'Terkonfirmasi'] },
+            jamMulai: { lt: jamSelesai },
+            jamSelesai: { gt: jamMulai },
+          },
+        });
+
+        if (overlap) {
+          return { error: 'Lapangan sudah dibooking pada jam tersebut. Silakan coba jam lain.' };
+        }
+
+        const booking = await tx.booking.create({
+          data: {
+            userId,
+            kodeBooking: `BK-${Math.floor(Date.now() / 1000)}`,
+            namaCustomer: userName,
+            email: userEmail,
+            lapanganId,
+            tanggal: dateStr,
+            jamMulai,
+            jamSelesai,
+            totalHarga: Math.round(totalHarga),
+            status: 'Pending',
+          },
+        });
+
+        await tx.pembayaran.create({
+          data: {
+            bookingId: booking.id,
+            namaPengirim: userName,
+            metodePembayaran,
+            jumlahBayar: Math.round(totalHarga),
+            buktiPembayaran: buktiPath,
+            status: 'Pending',
+          },
+        });
+
+        return { booking };
       });
-
-      if (overlap) {
-        return { error: 'Lapangan sudah dibooking pada jam tersebut. Silakan coba jam lain.' };
-      }
-
-      const booking = await tx.booking.create({
-        data: {
-          userId,
-          kodeBooking: `BK-${Math.floor(Date.now() / 1000)}`,
-          namaCustomer: userName,
-          email: userEmail,
-          lapanganId,
-          tanggal: dateStr,
-          jamMulai,
-          jamSelesai,
-          totalHarga: Math.round(totalHarga),
-          status: 'Pending',
-        },
-      });
-
-      await tx.pembayaran.create({
-        data: {
-          bookingId: booking.id,
-          namaPengirim: userName,
-          metodePembayaran,
-          jumlahBayar: Math.round(totalHarga),
-          buktiPembayaran: buktiPath,
-          status: 'Pending',
-        },
-      });
-
-      return { booking };
-    });
+    } catch (txError) {
+      await deleteUploadedImage(buktiPath, 'bukti_pembayaran');
+      throw txError;
+    }
 
     if ('error' in result) {
+      await deleteUploadedImage(buktiPath, 'bukti_pembayaran');
       return NextResponse.json({ error: result.error }, { status: 409 });
     }
 

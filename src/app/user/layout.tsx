@@ -24,7 +24,7 @@ export default async function UserLayout({
   });
 
   const userName = user?.name || session.user.name || 'User';
-  const userPhotoUrl = getUploadUrl(user?.photo ?? session.user.photo);
+  const userPhotoUrl = getUploadUrl(user?.photo ?? session.user.photo, 'profile');
 
   return (
     <div className="user-portal-body">

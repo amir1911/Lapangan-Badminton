@@ -472,7 +472,7 @@ export function UserBookingClient({
                     <label className="form-label">Upload Bukti Pembayaran</label>
                     <input
                       type="file"
-                      accept="image/png,image/jpeg,image/jpg"
+                      accept="image/png,image/jpeg,image/jpg,application/pdf"
                       className="form-control"
                       required
                       onChange={(e) => setBuktiFile(e.target.files?.[0] || null)}

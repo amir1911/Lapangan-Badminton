@@ -1,5 +1,4 @@
 import { prisma } from '@/lib/prisma';
-import { getUploadUrl } from '@/lib/upload';
 import { AdminPembayaranClient } from '@/components/admin/AdminPembayaranClient';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +19,7 @@ export default async function AdminPembayaranPage() {
     namaPengirim: p.namaPengirim,
     metodePembayaran: p.metodePembayaran,
     jumlahBayar: p.jumlahBayar,
-    buktiUrl: getUploadUrl(p.buktiPembayaran),
+    buktiUrl: p.buktiPembayaran ? `/api/files/payment-proof/${p.id}` : null,
     status: p.status,
     kodeBooking: p.booking?.kodeBooking ?? '-',
     namaCustomer: p.booking?.namaCustomer ?? p.namaPengirim,

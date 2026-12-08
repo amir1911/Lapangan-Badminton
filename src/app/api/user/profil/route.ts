@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     if (photoFile instanceof File && photoFile.size > 0) {
       const saved = await saveUploadedImage(photoFile, 'profile');
       if (existing.photo) {
-        await deleteUploadedImage(existing.photo);
+        await deleteUploadedImage(existing.photo, 'profile');
       }
       photoPath = saved;
     }

@@ -42,7 +42,7 @@ export async function PUT(
     if (gambarFile instanceof File && gambarFile.size > 0) {
       const saved = await saveUploadedImage(gambarFile, 'lapangan');
       if (existing.gambar) {
-        await deleteUploadedImage(existing.gambar);
+        await deleteUploadedImage(existing.gambar, 'lapangan');
       }
       gambarPath = saved;
     }
@@ -86,7 +86,7 @@ export async function DELETE(
     }
 
     if (existing.gambar) {
-      await deleteUploadedImage(existing.gambar);
+      await deleteUploadedImage(existing.gambar, 'lapangan');
     }
 
     await prisma.lapangan.delete({ where: { id: lapanganId } });

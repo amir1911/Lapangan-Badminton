@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getUploadUrl } from '@/lib/upload';
 
 function getJakartaNow() {
   const now = new Date();
@@ -68,11 +69,7 @@ export async function GET() {
         statusRealtime = 'Ada Booking';
       }
 
-      const gambarUrl = lap.gambar
-        ? lap.gambar.startsWith('/') || lap.gambar.startsWith('http')
-          ? lap.gambar
-          : `/uploads/${lap.gambar}`
-        : null;
+      const gambarUrl = getUploadUrl(lap.gambar, 'lapangan');
 
       return {
         id: lap.id,

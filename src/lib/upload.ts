@@ -1,53 +1,133 @@
-import { mkdir, unlink, writeFile } from 'fs/promises';
-import path from 'path';
+import crypto from 'crypto';
+import { getSupabaseAdmin, STORAGE_BUCKETS } from './supabase';
 
-const ALLOWED_IMAGE_TYPES = new Set([
-  'image/jpeg',
-  'image/jpg',
-  'image/png',
-  'image/webp',
-]);
+export type UploadFolder = 'lapangan' | 'bukti_pembayaran' | 'profile';
 
-const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
+const IMAGE_MIME_TYPES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+const PAYMENT_PROOF_MIME_TYPES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'application/pdf': 'pdf',
+};
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+function getBucketForFolder(folder: UploadFolder): string {
+  switch (folder) {
+    case 'bukti_pembayaran':
+      return STORAGE_BUCKETS.PAYMENT_PROOFS;
+    case 'lapangan':
+      return STORAGE_BUCKETS.COURT_IMAGES;
+    case 'profile':
+      return STORAGE_BUCKETS.PROFILE_PHOTOS;
+  }
+}
+
+export async function saveUploadedFile(
+  file: File,
+  folder: UploadFolder
+): Promise<string> {
+  const allowedMap =
+    folder === 'bukti_pembayaran' ? PAYMENT_PROOF_MIME_TYPES : IMAGE_MIME_TYPES;
+
+  const safeExt = allowedMap[file.type];
+  if (!safeExt) {
+    throw new Error(
+      folder === 'bukti_pembayaran'
+        ? 'Format bukti pembayaran harus JPG, JPEG, PNG, atau PDF.'
+        : 'Format gambar harus JPG, JPEG, PNG, atau WEBP.'
+    );
+  }
+
+  if (file.size <= 0) {
+    throw new Error('File yang diunggah kosong.');
+  }
+
+  if (file.size > MAX_FILE_SIZE) {
+    throw new Error('Ukuran file maksimal 5 MB.');
+  }
+
+  const uniqueName = `${Date.now()}-${crypto.randomUUID()}.${safeExt}`;
+  const objectPath = `${folder}/${uniqueName}`;
+  const bucket = getBucketForFolder(folder);
+
+  const supabase = getSupabaseAdmin();
+  const bytes = await file.arrayBuffer();
+
+  const { error } = await supabase.storage
+    .from(bucket)
+    .upload(objectPath, Buffer.from(bytes), {
+      contentType: file.type,
+      upsert: false,
+    });
+
+  if (error) {
+    throw new Error(`Gagal mengunggah file ke penyimpanan: ${error.message}`);
+  }
+
+  return objectPath;
+}
 
 export async function saveUploadedImage(
   file: File,
-  folder: 'lapangan' | 'bukti_pembayaran' | 'profile'
+  folder: UploadFolder
 ): Promise<string> {
-  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-    throw new Error('Format file harus berupa JPG, JPEG, atau PNG.');
-  }
-  if (file.size > MAX_FILE_SIZE) {
-    throw new Error('Ukuran file maksimal 2MB.');
-  }
-
-  const ext = path.extname(file.name) || '.jpg';
-  const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}${ext}`;
-  const relativePath = `${folder}/${safeName}`;
-  const uploadDir = path.join(process.cwd(), 'public', 'uploads', folder);
-
-  await mkdir(uploadDir, { recursive: true });
-  const bytes = await file.arrayBuffer();
-  await writeFile(path.join(uploadDir, safeName), Buffer.from(bytes));
-
-  return relativePath;
+  return saveUploadedFile(file, folder);
 }
 
-export async function deleteUploadedImage(relativePath: string | null | undefined) {
-  if (!relativePath) return;
+export async function deleteUploadedImage(
+  storedPath: string | null | undefined,
+  folder: UploadFolder = 'lapangan'
+) {
+  if (!storedPath || storedPath.startsWith('http') || storedPath.startsWith('/')) {
+    return;
+  }
   try {
-    const clean = relativePath.replace(/^\/?uploads\//, '');
-    const fullPath = path.join(process.cwd(), 'public', 'uploads', clean);
-    await unlink(fullPath);
+    const bucket = getBucketForFolder(folder);
+    const supabase = getSupabaseAdmin();
+    await supabase.storage.from(bucket).remove([storedPath]);
   } catch {
-    // Ignore if file already missing
+    // Ignore cleanup failures
   }
 }
 
-export function getUploadUrl(relativePath: string | null | undefined): string | null {
-  if (!relativePath) return null;
-  if (relativePath.startsWith('http') || relativePath.startsWith('/')) {
-    return relativePath;
+export function getUploadUrl(
+  storedPath: string | null | undefined,
+  folder: 'lapangan' | 'profile' = 'lapangan'
+): string | null {
+  if (!storedPath) return null;
+  if (storedPath.startsWith('http') || storedPath.startsWith('/')) {
+    return storedPath;
   }
-  return `/uploads/${relativePath}`;
+
+  const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/$/, '');
+  if (!supabaseUrl) {
+    return null;
+  }
+
+  const bucket = getBucketForFolder(folder);
+  return `${supabaseUrl}/storage/v1/object/public/${bucket}/${storedPath}`;
+}
+
+export async function createPaymentProofSignedUrl(
+  storedPath: string,
+  expiresInSeconds = 180
+): Promise<string> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase.storage
+    .from(STORAGE_BUCKETS.PAYMENT_PROOFS)
+    .createSignedUrl(storedPath, expiresInSeconds);
+
+  if (error || !data?.signedUrl) {
+    throw new Error('Gagal membuat tautan akses bukti pembayaran.');
+  }
+
+  return data.signedUrl;
 }
