@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
@@ -44,6 +45,8 @@ export async function POST(request: Request) {
         gambar: gambarPath,
       },
     });
+
+    revalidateTag('lapangans', 'max');
 
     return NextResponse.json(
       { message: 'Data lapangan berhasil ditambahkan', data: created },

@@ -15,14 +15,27 @@ export default async function UserRiwayatPage({
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect('/login');
 
-  await updateBookingSelesai();
+  const userId = Number(session.user.id);
+  await updateBookingSelesai(userId);
 
-  const sp = await searchParams;
-  const bookings = await prisma.booking.findMany({
-    where: { userId: Number(session.user.id) },
-    include: { lapangan: true, pembayaran: true },
-    orderBy: { createdAt: 'desc' },
-  });
+  const [sp, bookings] = await Promise.all([
+    searchParams,
+    prisma.booking.findMany({
+      where: { userId },
+      select: {
+        id: true,
+        kodeBooking: true,
+        tanggal: true,
+        jamMulai: true,
+        jamSelesai: true,
+        totalHarga: true,
+        status: true,
+        lapangan: { select: { namaLapangan: true } },
+        pembayaran: { select: { status: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    }),
+  ]);
 
   const items = bookings.map((b) => ({
     id: b.id,

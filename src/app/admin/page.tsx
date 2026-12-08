@@ -1,48 +1,107 @@
 import Link from 'next/link';
+import dynamicImport from 'next/dynamic';
 import { prisma } from '@/lib/prisma';
 import { formatRupiah, getJakartaNow } from '@/lib/date';
-import { AdminDashboardCharts } from '@/components/admin/AdminDashboardCharts';
+
+const AdminDashboardCharts = dynamicImport(
+  () =>
+    import('@/components/admin/AdminDashboardCharts').then(
+      (mod) => mod.AdminDashboardCharts
+    ),
+  {
+    loading: () => (
+      <div className="col-12">
+        <div className="card card-custom p-4" style={{ minHeight: 300 }}>
+          <div className="placeholder-glow">
+            <span className="placeholder col-4 mb-3" style={{ height: 24 }} />
+            <br />
+            <span className="placeholder col-12" style={{ height: 220 }} />
+          </div>
+        </div>
+      </div>
+    ),
+  }
+);
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminDashboardPage() {
   const { yearNum } = getJakartaNow();
+  const startOfYear = new Date(Date.UTC(yearNum, 0, 1));
+
+  // Start & end of current week (Monday -> Sunday)
+  const now = new Date();
+  const dayOfWeek = now.getDay();
+  const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + diffToMon);
+
+  const weekDates = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+  });
 
   const [
     lapanganAktif,
     totalBooking,
-    verifiedPayments,
+    totalPembayaranAgg,
+    yearlyVerifiedPayments,
     memberAktif,
     bookingTerbaru,
     lapanganData,
-    allBookings,
+    weekBookings,
   ] = await Promise.all([
     prisma.lapangan.count({ where: { status: 'Aktif' } }),
     prisma.booking.count(),
-    prisma.pembayaran.findMany({
+    prisma.pembayaran.aggregate({
       where: { status: 'Verified' },
+      _sum: { jumlahBayar: true },
+    }),
+    prisma.pembayaran.findMany({
+      where: {
+        status: 'Verified',
+        createdAt: { gte: startOfYear },
+      },
       select: { jumlahBayar: true, createdAt: true },
     }),
     prisma.user.count({ where: { role: 'user' } }),
     prisma.booking.findMany({
-      include: { lapangan: true },
+      select: {
+        id: true,
+        namaCustomer: true,
+        status: true,
+        lapangan: { select: { namaLapangan: true } },
+      },
       orderBy: { createdAt: 'desc' },
       take: 5,
     }),
     prisma.lapangan.findMany({
-      include: { _count: { select: { bookings: true } } },
+      select: {
+        namaLapangan: true,
+        _count: { select: { bookings: true } },
+      },
     }),
     prisma.booking.findMany({
+      where: {
+        tanggal: {
+          gte: weekDates[0],
+          lte: weekDates[6],
+        },
+      },
       select: { tanggal: true },
     }),
   ]);
 
-  const totalPembayaran = verifiedPayments.reduce((s, p) => s + p.jumlahBayar, 0);
+  const totalPembayaran = totalPembayaranAgg._sum.jumlahBayar ?? 0;
 
   const bulanLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   const pendapatanBulanan = Array.from({ length: 12 }, (_, idx) => {
     const month = idx + 1;
-    return verifiedPayments
+    return yearlyVerifiedPayments
       .filter((p) => {
         if (!p.createdAt) return false;
         const d = new Date(p.createdAt);
@@ -51,23 +110,10 @@ export default async function AdminDashboardPage() {
       .reduce((sum, p) => sum + p.jumlahBayar, 0);
   });
 
-  // Start of current week (Monday) in Jakarta
-  const now = new Date();
-  const dayOfWeek = now.getDay(); // 0 = Sun, 1 = Mon
-  const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  const monday = new Date(now);
-  monday.setDate(now.getDate() + diffToMon);
-
   const hariLabels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-  const bookingMingguan = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + i);
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const dd = String(d.getDate()).padStart(2, '0');
-    const key = `${yyyy}-${mm}-${dd}`;
-    return allBookings.filter((b) => b.tanggal === key).length;
-  });
+  const bookingMingguan = weekDates.map(
+    (key) => weekBookings.filter((b) => b.tanggal === key).length
+  );
 
   const lapanganLabels = lapanganData.map((l) => l.namaLapangan);
   const lapanganValues = lapanganData.map((l) => l._count.bookings);

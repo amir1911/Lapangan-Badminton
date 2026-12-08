@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { getActiveLapangansCached } from '@/lib/cache';
 import { formatRupiah, updateBookingSelesai } from '@/lib/date';
 import { getUploadUrl } from '@/lib/upload';
 
@@ -12,13 +13,20 @@ export default async function UserDashboardPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user) redirect('/login');
 
-  await updateBookingSelesai();
-
   const userId = Number(session.user.id);
-  const bookings = await prisma.booking.findMany({
-    where: { userId },
-    include: { lapangan: true, pembayaran: true },
-  });
+  await updateBookingSelesai(userId);
+
+  const [bookings, activeLapangans] = await Promise.all([
+    prisma.booking.findMany({
+      where: { userId },
+      select: {
+        status: true,
+        totalHarga: true,
+        pembayaran: { select: { status: true } },
+      },
+    }),
+    getActiveLapangansCached(),
+  ]);
 
   const bookingAktif = bookings.filter((b) => b.status === 'Terkonfirmasi').length;
   const bookingSelesai = bookings.filter((b) => b.status === 'Selesai').length;
@@ -26,11 +34,7 @@ export default async function UserDashboardPage() {
     .filter((b) => b.pembayaran && b.pembayaran.status === 'Verified')
     .reduce((sum, b) => sum + b.totalHarga, 0);
 
-  const lapangans = await prisma.lapangan.findMany({
-    where: { status: 'Aktif' },
-    orderBy: { createdAt: 'desc' },
-    take: 3,
-  });
+  const lapangans = activeLapangans.slice(0, 3);
 
   return (
     <div>
@@ -160,7 +164,7 @@ export default async function UserDashboardPage() {
           ) : (
             lapangans.map((lap) => {
               const imgUrl =
-                getUploadUrl(lap.gambar) ||
+                getUploadUrl(lap.gambar, 'lapangan') ||
                 'https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=900&q=80';
               return (
                 <div className="col-12 col-md-6 col-lg-4" key={lap.id}>
@@ -169,6 +173,7 @@ export default async function UserDashboardPage() {
                       <img
                         src={imgUrl}
                         alt={lap.namaLapangan}
+                        loading="lazy"
                         style={{ height: 170, width: '100%', objectFit: 'cover' }}
                       />
                       <span className="badge bg-success position-absolute top-0 end-0 m-3 rounded-pill">

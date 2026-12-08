@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { getActiveLapangansCached } from '@/lib/cache';
 import { AdminBookingClient } from '@/components/admin/AdminBookingClient';
 
 export const dynamic = 'force-dynamic';
@@ -9,13 +10,22 @@ export default async function AdminBookingPage() {
     prisma.booking.count({ where: { status: 'Pending' } }),
     prisma.booking.count({ where: { status: 'Terkonfirmasi' } }),
     prisma.booking.findMany({
-      include: { lapangan: true, pembayaran: true },
+      select: {
+        id: true,
+        kodeBooking: true,
+        namaCustomer: true,
+        email: true,
+        tanggal: true,
+        jamMulai: true,
+        jamSelesai: true,
+        totalHarga: true,
+        status: true,
+        lapangan: { select: { namaLapangan: true } },
+        pembayaran: { select: { status: true } },
+      },
       orderBy: { createdAt: 'desc' },
     }),
-    prisma.lapangan.findMany({
-      where: { status: 'Aktif' },
-      select: { id: true, namaLapangan: true, hargaPerJam: true },
-    }),
+    getActiveLapangansCached(),
   ]);
 
   const items = bookings.map((b) => ({
@@ -35,7 +45,11 @@ export default async function AdminBookingPage() {
   return (
     <AdminBookingClient
       bookings={items}
-      lapangans={lapangans}
+      lapangans={lapangans.map((l) => ({
+        id: l.id,
+        namaLapangan: l.namaLapangan,
+        hargaPerJam: l.hargaPerJam,
+      }))}
       totalBookings={totalBookings}
       totalPending={totalPending}
       totalConfirmed={totalConfirmed}

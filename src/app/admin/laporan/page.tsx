@@ -24,7 +24,15 @@ export default async function AdminLaporanPage({
           }
         : {}),
     },
-    include: { lapangan: true, pembayaran: true },
+    select: {
+      id: true,
+      tanggal: true,
+      namaCustomer: true,
+      totalHarga: true,
+      status: true,
+      lapangan: { select: { namaLapangan: true } },
+      pembayaran: { select: { status: true } },
+    },
     orderBy: { createdAt: 'desc' },
   });
 

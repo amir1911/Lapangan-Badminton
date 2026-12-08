@@ -5,6 +5,12 @@ export const dynamic = 'force-dynamic';
 
 export default async function AdminPromoPage() {
   const promos = await prisma.promo.findMany({
+    select: {
+      id: true,
+      namaPromo: true,
+      diskon: true,
+      status: true,
+    },
     orderBy: { createdAt: 'desc' },
   });
 

@@ -40,6 +40,7 @@ model Lapangan {
   updatedAt   DateTime? @updatedAt @map("updated_at")
   bookings    Booking[]
 
+  @@index([status])
   @@map("lapangans")
 }
 
@@ -62,6 +63,10 @@ model Booking {
   lapangan   Lapangan    @relation(fields: [lapanganId], references: [id], onDelete: Cascade)
   pembayaran Pembayaran?
 
+  @@index([userId])
+  @@index([lapanganId, tanggal, status])
+  @@index([status])
+  @@index([tanggal])
   @@map("bookings")
 }
 
@@ -78,6 +83,7 @@ model Pembayaran {
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
+  @@index([status])
   @@map("pembayarans")
 }
 
@@ -89,5 +95,6 @@ model Promo {
   createdAt DateTime? @default(now()) @map("created_at")
   updatedAt DateTime? @updatedAt @map("updated_at")
 
+  @@index([status])
   @@map("promos")
 }

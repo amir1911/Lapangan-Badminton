@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
@@ -60,6 +61,8 @@ export async function PUT(
       },
     });
 
+    revalidateTag('lapangans', 'max');
+
     return NextResponse.json({ message: 'Data lapangan berhasil diubah', data: updated });
   } catch (error: unknown) {
     console.error('Update lapangan error:', error);
@@ -90,6 +93,7 @@ export async function DELETE(
     }
 
     await prisma.lapangan.delete({ where: { id: lapanganId } });
+    revalidateTag('lapangans', 'max');
     return NextResponse.json({ message: 'Data lapangan berhasil dihapus' });
   } catch (error) {
     console.error('Delete lapangan error:', error);

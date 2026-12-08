@@ -32,11 +32,24 @@ export async function GET() {
 
     const lapangans = await prisma.lapangan.findMany({
       where: { status: 'Aktif' },
-      include: {
+      select: {
+        id: true,
+        namaLapangan: true,
+        tipe: true,
+        hargaPerJam: true,
+        kapasitas: true,
+        fasilitas: true,
+        gambar: true,
         bookings: {
           where: {
             tanggal: serverDate,
             status: { in: ['Pending', 'Terkonfirmasi'] },
+          },
+          select: {
+            id: true,
+            jamMulai: true,
+            jamSelesai: true,
+            status: true,
           },
           orderBy: { jamMulai: 'asc' },
         },

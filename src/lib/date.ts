@@ -39,27 +39,24 @@ export function formatRupiah(amount: number): string {
 }
 
 /**
- * Automatically transition confirmed bookings whose end time has passed (Asia/Jakarta) to 'Selesai'.
+ * Automatically transition confirmed bookings whose end time has passed (Asia/Jakarta) to 'Selesai'
+ * in a single atomic query.
  */
-export async function updateBookingSelesai() {
+export async function updateBookingSelesai(userId?: number) {
   const { dateStr, timeStr } = getJakartaNow();
-  const confirmed = await prisma.booking.findMany({
-    where: { status: 'Terkonfirmasi' },
-    select: { id: true, tanggal: true, jamSelesai: true },
+
+  await prisma.booking.updateMany({
+    where: {
+      status: 'Terkonfirmasi',
+      ...(userId ? { userId } : {}),
+      OR: [
+        { tanggal: { lt: dateStr } },
+        {
+          tanggal: dateStr,
+          jamSelesai: { lte: timeStr },
+        },
+      ],
+    },
+    data: { status: 'Selesai' },
   });
-
-  const toComplete = confirmed
-    .filter((b) => {
-      if (b.tanggal < dateStr) return true;
-      if (b.tanggal === dateStr && b.jamSelesai <= timeStr) return true;
-      return false;
-    })
-    .map((b) => b.id);
-
-  if (toComplete.length > 0) {
-    await prisma.booking.updateMany({
-      where: { id: { in: toComplete } },
-      data: { status: 'Selesai' },
-    });
-  }
 }

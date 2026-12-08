@@ -6,6 +6,16 @@ export const dynamic = 'force-dynamic';
 
 export default async function AdminLapanganPage() {
   const lapangans = await prisma.lapangan.findMany({
+    select: {
+      id: true,
+      namaLapangan: true,
+      tipe: true,
+      hargaPerJam: true,
+      kapasitas: true,
+      fasilitas: true,
+      status: true,
+      gambar: true,
+    },
     orderBy: { createdAt: 'desc' },
   });
 

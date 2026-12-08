@@ -6,7 +6,22 @@ export const dynamic = 'force-dynamic';
 export default async function AdminPembayaranPage() {
   const [pembayarans, totalPending, totalVerified, totalRejected] = await Promise.all([
     prisma.pembayaran.findMany({
-      include: { booking: { include: { lapangan: true } } },
+      select: {
+        id: true,
+        namaPengirim: true,
+        metodePembayaran: true,
+        jumlahBayar: true,
+        buktiPembayaran: true,
+        status: true,
+        booking: {
+          select: {
+            kodeBooking: true,
+            namaCustomer: true,
+            tanggal: true,
+            lapangan: { select: { namaLapangan: true } },
+          },
+        },
+      },
       orderBy: { createdAt: 'desc' },
     }),
     prisma.pembayaran.count({ where: { status: 'Pending' } }),
